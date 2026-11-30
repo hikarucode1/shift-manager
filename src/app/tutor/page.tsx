@@ -29,7 +29,7 @@ import {
   TUTOR_ANNOUNCEMENTS_PATH,
 } from "@/lib/announcements-db";
 import { ConfirmWeekButton } from "./confirm-week-button";
-import { shortDate, weekRangeLabel } from "@/lib/week";
+import { jstToday, shortDate, weekRangeLabel } from "@/lib/week";
 import { cn } from "@/lib/utils";
 import { deadlineLabel } from "@/lib/deadline";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +37,8 @@ import { SlotTime } from "@/components/slot-time";
 import { slotTimeRange } from "@/lib/slot-time";
 import { UNDECIDED_HINT, UNDECIDED_LABEL } from "@/lib/undecided-slot";
 import { TUTOR_SCHEDULES_PATH } from "@/lib/monthly-schedule";
+import { isBirthdayToday } from "@/lib/birthday";
+import { BirthdayGreeting } from "@/components/birthday-greeting";
 
 /** 次の出勤の日付ラベル (今日/明日/曜日) */
 function dayLabel(s: {
@@ -129,6 +131,9 @@ export default async function TutorHome({
       .select({
         track: profiles.track,
         teachableSubjects: profiles.teachableSubjects,
+        // 誕生日の当日はお祝いを出す
+        birthdayMonth: profiles.birthdayMonth,
+        birthdayDay: profiles.birthdayDay,
       })
       .from(profiles)
       .where(eq(profiles.id, profile.id))
@@ -153,8 +158,17 @@ export default async function TutorHome({
   // hero の締切 / アラートはどちらも「編集可能・未提出」の最も近い締切を使う
   const alertDeadline = data.deadlines.find((d) => !d.submitted) ?? null;
 
+  const birthday =
+    teaching !== undefined &&
+    isBirthdayToday(
+      { month: teaching.birthdayMonth, day: teaching.birthdayDay },
+      jstToday(),
+    );
+
   return (
     <div className="space-y-5">
+      {birthday && <BirthdayGreeting name={profile.displayName} />}
+
       {/* ネイビー hero: 挨拶 + 2 統計 */}
       <section className="rounded-xl bg-primary p-4 text-primary-foreground">
         <p className="text-sm text-primary-foreground/80">

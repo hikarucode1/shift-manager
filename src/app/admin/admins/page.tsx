@@ -16,6 +16,8 @@ export default async function AdminAdminsPage() {
       roles: profiles.roles,
       isActive: profiles.isActive,
       createdAt: profiles.createdAt,
+      birthdayMonth: profiles.birthdayMonth,
+      birthdayDay: profiles.birthdayDay,
     })
     .from(profiles)
     .where(arrayContains(profiles.roles, ["admin"]))
@@ -28,6 +30,8 @@ export default async function AdminAdminsPage() {
     isActive: r.isActive,
     isTutor: r.roles.includes("tutor"),
     createdAt: r.createdAt.toISOString(),
+    birthdayMonth: r.birthdayMonth,
+    birthdayDay: r.birthdayDay,
   }));
   const activeCount = adminRows.filter((r) => r.isActive).length;
 

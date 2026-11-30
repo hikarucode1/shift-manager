@@ -1,0 +1,3 @@
+ALTER TABLE "profiles" ADD COLUMN "birthday_month" smallint;--> statement-breakpoint
+ALTER TABLE "profiles" ADD COLUMN "birthday_day" smallint;--> statement-breakpoint
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_birthday_valid" CHECK (("profiles"."birthday_month" IS NULL AND "profiles"."birthday_day" IS NULL) OR ("profiles"."birthday_month" BETWEEN 1 AND 12 AND "profiles"."birthday_day" BETWEEN 1 AND 31));

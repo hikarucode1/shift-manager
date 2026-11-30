@@ -163,6 +163,12 @@ export const profiles = pgTable("profiles", {
    * null = 送らない。送るのは /api/cron/shift-reminders (Supabase pg_cron が叩く)
    */
   shiftReminderHours: smallint("shift_reminder_hours"),
+  /**
+   * 誕生日の月日 (年は持たない)。教室長が登録し、当日は本人のホームにお祝いを出す。
+   * 未登録は両方 null。片方だけ入ることはない (CHECK 制約)
+   */
+  birthdayMonth: smallint("birthday_month"),
+  birthdayDay: smallint("birthday_day"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -175,6 +181,10 @@ export const profiles = pgTable("profiles", {
   tutorNameUniq: uniqueIndex("profiles_tutor_name_uniq")
     .on(t.displayName)
     .where(sql`'tutor' = ANY(${t.roles})`),
+  birthdayValid: check(
+    "profiles_birthday_valid",
+    sql`(${t.birthdayMonth} IS NULL AND ${t.birthdayDay} IS NULL) OR (${t.birthdayMonth} BETWEEN 1 AND 12 AND ${t.birthdayDay} BETWEEN 1 AND 31)`,
+  ),
 }));
 
 /* ------------------------------------------------------------------ */
