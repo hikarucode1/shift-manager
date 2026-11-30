@@ -1445,6 +1445,37 @@ PHASES.adminScreens = async () => {
     pad: 14,
   });
 
+  // 誕生日: 教室長自身 (教室長管理の「誕生日」を押して開く)
+  const adminRow = a.locator("main div.rounded-lg.border").last();
+  await adminRow.getByRole("button", { name: "未登録" }).first().click();
+  await settle(a, 400);
+  await adminRow.getByLabel("誕生日の月").selectOption("4");
+  await adminRow.getByLabel("誕生日の日").selectOption("12");
+  await snap(a, "admin/birthday-admin", {
+    clip: adminRow,
+    marks: [
+      adminRow.getByRole("button", { name: "未登録" }).first(),
+      [adminRow.getByLabel("誕生日の月"), adminRow.getByLabel("誕生日の日")],
+      adminRow.getByRole("button", { name: "保存する" }),
+    ],
+    numbered: true,
+    markPad: 3,
+  });
+  // 誕生日: 講師 (講師の名前から詳細を開く)
+  await go(a, `/admin/tutors/${CAST.tutor.id}`);
+  const birthdayCard = cardWith(a, "誕生日の当日に本人のホームにお祝いが出ます");
+  await birthdayCard.getByLabel("誕生日の月").selectOption("6");
+  await birthdayCard.getByLabel("誕生日の日").selectOption("3");
+  await snap(a, "admin/birthday-tutor", {
+    clip: birthdayCard,
+    marks: [
+      [birthdayCard.getByLabel("誕生日の月"), birthdayCard.getByLabel("誕生日の日")],
+      birthdayCard.getByRole("button", { name: "保存する" }),
+    ],
+    numbered: true,
+    markPad: 3,
+  });
+
   // 講習期間
   await go(a, "/admin/periods");
   const springStart = addDays(WEEK_A, 119);

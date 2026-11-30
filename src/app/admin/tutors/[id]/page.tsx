@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { AdminTutorsNav } from "@/components/admin-section-nav";
 import { TeachingProfileForm } from "@/components/teaching-profile-form";
+import { BirthdayForm } from "@/components/birthday-form";
 import { Badge } from "@/components/ui/badge";
 import { avatarColor, avatarInitial } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,8 @@ export default async function AdminTutorDetailPage({
       authUserId: profiles.authUserId,
       track: profiles.track,
       teachableSubjects: profiles.teachableSubjects,
+      birthdayMonth: profiles.birthdayMonth,
+      birthdayDay: profiles.birthdayDay,
     })
     .from(profiles)
     .where(and(eq(profiles.id, id), arrayContains(profiles.roles, ["tutor"])))
@@ -79,6 +82,12 @@ export default async function AdminTutorDetailPage({
             </Badge>
           )}
         </div>
+
+        <BirthdayForm
+          profileId={t.id}
+          initialMonth={t.birthdayMonth}
+          initialDay={t.birthdayDay}
+        />
 
         {!registered && (
           <p className="rounded-lg border border-accent/30 bg-accent/10 p-3 text-sm">

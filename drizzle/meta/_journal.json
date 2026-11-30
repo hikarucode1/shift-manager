@@ -428,6 +428,13 @@
       "when": 1795247875935,
       "tag": "0060_monthly_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796006793559,
+      "tag": "0061_birthday",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,9 @@ import { fetchActiveTutors } from "@/lib/upload-commit";
 import { loadNotificationHealth } from "@/lib/notification-health-loader";
 import { NotificationHealthCard } from "@/components/notification-health-card";
 import { getHeatmapData, getHeatmapPeriods } from "@/lib/training-overview";
-import { weekOf } from "@/lib/week";
+import { jstToday, weekOf } from "@/lib/week";
+import { isBirthdayToday } from "@/lib/birthday";
+import { BirthdayGreeting } from "@/components/birthday-greeting";
 import {
   getProgressSheetUrl,
   getTutorManualUrl,
@@ -48,8 +50,18 @@ function KpiCard({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** 誕生日の当日なら、教室長本人のダッシュボードにもお祝いを出す */
+async function isMyBirthdayToday(profileId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ month: profiles.birthdayMonth, day: profiles.birthdayDay })
+    .from(profiles)
+    .where(eq(profiles.id, profileId))
+    .limit(1);
+  return row !== undefined && isBirthdayToday(row, jstToday());
+}
+
 export default async function AdminHome() {
-  await requireRole("admin");
+  const { profile } = await requireRole("admin");
 
   const week = weekOf();
   const periods = await getHeatmapPeriods();
@@ -65,6 +77,7 @@ export default async function AdminHome() {
     activeTutors,
     progressSheetUrl,
     tutorManualUrl,
+    birthday,
   ] = await Promise.all([
     getAdminWeekSchedule(week),
     getPendingAbsenceRequests(),
@@ -78,6 +91,7 @@ export default async function AdminHome() {
     getProgressSheetUrl(),
     // 室長レビュー要望13: 講師マニュアル (スプレッドシート) の URL
     getTutorManualUrl(),
+    isMyBirthdayToday(profile.id),
   ]);
 
   const pendingTotal = pendingAbsences.length + pendingSwaps.length;
@@ -90,6 +104,8 @@ export default async function AdminHome() {
 
   return (
     <div className="space-y-6">
+      {birthday && <BirthdayGreeting name={profile.displayName} />}
+
       <div>
         <h1 className="text-2xl font-semibold">ダッシュボード</h1>
         <p className="mt-1 text-sm text-muted-foreground">
