@@ -930,6 +930,30 @@ export const swapApplications = pgTable(
   }),
 );
 
+/**
+ * 2026/12/02 室長の要望: 全員向けの代講募集 (kind = open) を「断る」記録。
+ * 応募しない人は何もしないので、教室長から誰が見たのか分からなかった。
+ * 断った人の名前は教室長の画面にだけ出す (講師同士には見せない)
+ */
+export const swapDeclines = pgTable(
+  "swap_declines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    swapRequestId: uuid("swap_request_id")
+      .notNull()
+      .references(() => swapRequests.id, { onDelete: "cascade" }),
+    tutorId: uuid("tutor_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    uniq: unique("swap_declines_unique").on(t.swapRequestId, t.tutorId),
+  }),
+);
+
 /* ------------------------------------------------------------------ */
 /*  Relations                                                          */
 /* ------------------------------------------------------------------ */

@@ -7,7 +7,12 @@ import { requireRole } from "@/lib/auth";
 import { notify } from "@/lib/notifications";
 import { getSlotMeta } from "@/lib/slot-meta";
 import { db } from "@/db/client";
-import { swapApplications, swapRequests, weeklyShifts } from "@/db/schema";
+import {
+  swapApplications,
+  swapDeclines,
+  swapRequests,
+  weeklyShifts,
+} from "@/db/schema";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { getActiveApplicantIds, isTutorBusyAt } from "@/lib/swaps";
 import { jstToday, noticeDate } from "@/lib/week";
@@ -261,6 +266,15 @@ export async function applyToSwap(input: unknown): Promise<ActionResult> {
           note: note || null,
         });
       }
+      // 2026/12/02: 一度「断る」にした人が気が変わって応募したら、断った記録は消す
+      await tx
+        .delete(swapDeclines)
+        .where(
+          and(
+            eq(swapDeclines.swapRequestId, swapRequestId),
+            eq(swapDeclines.tutorId, profile.id),
+          ),
+        );
       return { ok: true };
     });
   } catch (e) {
@@ -343,6 +357,75 @@ export async function withdrawApplication(
   }
 
   if (!outcome.ok) return outcome;
+  revalidateAll();
+  return { ok: true };
+}
+
+/**
+ * 講師: 全員向けの代講募集 (open) を「断る」(2026/12/02 室長の要望)。
+ *
+ * 応募しない人は何もしないので、教室長から誰が見たのか分からなかった。
+ * 断った記録を残し、名前は教室長の画面にだけ出す。募集そのものは変えない
+ * (ほかの講師は引き続き応募できる)。断ったあとでも応募はできる (応募すると
+ * 断った記録は消える)。
+ */
+export async function declineOpenSwap(input: unknown): Promise<ActionResult> {
+  const { profile } = await requireRole("tutor");
+  const parsed = z.object({ swapRequestId: z.string().uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "入力が不正です。" };
+  const { swapRequestId } = parsed.data;
+
+  const [r] = await db
+    .select({
+      requesterId: swapRequests.requesterId,
+      kind: swapRequests.kind,
+      status: swapRequests.status,
+      absenceRequestId: swapRequests.absenceRequestId,
+    })
+    .from(swapRequests)
+    .where(eq(swapRequests.id, swapRequestId))
+    .limit(1);
+  if (!r) return { ok: false, error: "募集が見つかりません。" };
+  // 教室長が指定した相手への依頼は、今までどおり依頼の「断る」を使う
+  if (r.kind !== "open" || r.absenceRequestId !== null) {
+    return { ok: false, error: "この募集は断ることができません。" };
+  }
+  if (r.status !== "pending") {
+    return { ok: false, error: "この募集は既に締め切られています。" };
+  }
+  if (r.requesterId === profile.id) {
+    return { ok: false, error: "自分の募集です。" };
+  }
+  const applied = await db
+    .select({ id: swapApplications.id })
+    .from(swapApplications)
+    .where(
+      and(
+        eq(swapApplications.swapRequestId, swapRequestId),
+        eq(swapApplications.applicantId, profile.id),
+        isNull(swapApplications.withdrawnAt),
+      ),
+    )
+    .limit(1);
+  if (applied.length > 0) {
+    return {
+      ok: false,
+      error: "応募済みです。断る場合は先に応募を取り下げてください。",
+    };
+  }
+
+  try {
+    await db
+      .insert(swapDeclines)
+      .values({ swapRequestId, tutorId: profile.id })
+      .onConflictDoNothing();
+  } catch (e) {
+    console.error("declineOpenSwap failed", e);
+    return {
+      ok: false,
+      error: "断る操作に失敗しました。時間をおいて再度お試しください。",
+    };
+  }
   revalidateAll();
   return { ok: true };
 }
