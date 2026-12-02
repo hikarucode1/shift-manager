@@ -18,6 +18,7 @@ import {
   profiles,
   shiftAssignments,
   swapApplications,
+  swapDeclines,
   swapKindEnum,
   swapRequests,
   weeklyShifts,
@@ -100,6 +101,8 @@ export type OpenSwap = {
    * 「引き受ける / 断る」で返事し、引き受けるとその場で成立する
    */
   designated: boolean;
+  /** 2026/12/02: 全員向けの募集 (open) を自分が「断る」にしたか */
+  declined: boolean;
 };
 
 export type AdminSwapRequest = MySwapRequest & {
@@ -114,6 +117,11 @@ export type AdminSwapRequest = MySwapRequest & {
    * ので、根拠を画面にも出す。決定前は null
    */
   decidedAt: string | null;
+  /**
+   * 2026/12/02: 全員向けの募集 (open) を断った講師の名前。教室長の画面だけに出す
+   * (誰が見たのか分からない、という室長の要望)
+   */
+  decliners?: string[];
   /** コマが既に終了しているか (#178)。注意表示のみ。承認は同日中なら通る */
   isEnded: boolean;
   /** 過去日で、承認がサーバー側で弾かれるか (#165)。承認ボタンを落とす印 */
@@ -624,6 +632,22 @@ export async function getOpenSwapsForTutor(
           )
       : [];
   const appliedSet = new Set(myApps.map((a) => a.swapRequestId));
+  const myDeclines =
+    rows.length > 0
+      ? await db
+          .select({ swapRequestId: swapDeclines.swapRequestId })
+          .from(swapDeclines)
+          .where(
+            and(
+              eq(swapDeclines.tutorId, tutorId),
+              inArray(
+                swapDeclines.swapRequestId,
+                rows.map((v) => v.id),
+              ),
+            ),
+          )
+      : [];
+  const declinedSet = new Set(myDeclines.map((d) => d.swapRequestId));
 
   // #259: 担当が変わった募集は `decideSwapRequest` が必ず落とすので、
   // **一覧から外す** — 出したままだと承認され得ない募集に応募して待つ講師が出る
@@ -644,7 +668,31 @@ export async function getOpenSwapsForTutor(
     isEnded: isSlotPast(r.date, labelOf(meta, r.slotNumber).end),
     isPastDate: r.date < today,
     designated: r.absenceRequestId !== null,
+    declined: declinedSet.has(r.id),
   }));
+}
+
+/** 2026/12/02: 募集ごとの「断った」講師の名前 (断った順) */
+async function loadDecliners(
+  requestIds: string[],
+): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (requestIds.length === 0) return map;
+  const rows = await db
+    .select({
+      swapRequestId: swapDeclines.swapRequestId,
+      name: profiles.displayName,
+    })
+    .from(swapDeclines)
+    .innerJoin(profiles, eq(profiles.id, swapDeclines.tutorId))
+    .where(inArray(swapDeclines.swapRequestId, requestIds))
+    .orderBy(asc(swapDeclines.createdAt));
+  for (const r of rows) {
+    const list = map.get(r.swapRequestId) ?? [];
+    list.push(r.name);
+    map.set(r.swapRequestId, list);
+  }
+  return map;
 }
 
 /** 教室長: 未対応の交代申請 + 応募者 */
@@ -677,7 +725,10 @@ export async function getPendingSwapRequests(): Promise<AdminSwapRequest[]> {
     .where(eq(swapRequests.status, "pending"))
     .orderBy(asc(swapRequests.date), asc(swapRequests.slotNumber));
 
-  const applicants = await loadApplicants(rows.map((r) => r.id));
+  const [applicants, decliners] = await Promise.all([
+    loadApplicants(rows.map((r) => r.id)),
+    loadDecliners(rows.map((r) => r.id)),
+  ]);
 
   // #262: 担当が変わった募集は承認ボタンを落として却下 / 取り下げへ誘導する。
   // ⚠️ **一覧からは外さない** — 閉じるのは教室長の仕事で、外すと閉じる手段ごと
@@ -709,6 +760,7 @@ export async function getPendingSwapRequests(): Promise<AdminSwapRequest[]> {
     isProxy: r.createdBy !== null && r.createdBy !== r.requesterId,
     designated: r.absenceRequestId !== null,
     decidedAt: r.decidedAt ? r.decidedAt.toISOString() : null,
+    decliners: decliners.get(r.id) ?? [],
     createdAt: r.createdAt.toISOString(),
   }));
 }

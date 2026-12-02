@@ -238,6 +238,12 @@ export function SwapRequestsPanel({
                         {ap.notice}
                       </p>
                     )}
+                    {/* 2026/12/02 室長の要望: 全員向けの募集を断った人 (教室長だけに出す) */}
+                    {r.decliners && r.decliners.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        断った人：{r.decliners.join("、")}
+                      </p>
+                    )}
                     {r.applicants.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
                         まだ応募者がいません。

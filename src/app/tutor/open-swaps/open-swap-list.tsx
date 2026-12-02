@@ -12,7 +12,11 @@ import { shortDate } from "@/lib/week";
 import { SlotTime } from "@/components/slot-time";
 import type { SlotTimes } from "@/lib/slot-time";
 import { cn } from "@/lib/utils";
-import { applyToSwap, withdrawApplication } from "@/app/tutor/swaps/actions";
+import {
+  applyToSwap,
+  declineOpenSwap,
+  withdrawApplication,
+} from "@/app/tutor/swaps/actions";
 import {
   acceptDesignatedSubstitution,
   declineDesignatedSubstitution,
@@ -84,7 +88,10 @@ export function OpenSwapList({
       ) : (
         <div className="grid gap-3">
           {swaps.map((s) => (
-            <Card key={s.id} className={cn(s.applied && "bg-muted/40")}>
+            <Card
+              key={s.id}
+              className={cn((s.applied || s.declined) && "bg-muted/40")}
+            >
               <CardContent className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -109,6 +116,10 @@ export function OpenSwapList({
                   ) : s.applied ? (
                     <Badge className="shrink-0 border-transparent bg-green-50 text-green-700 hover:bg-green-50">
                       応募済み・承認待ち
+                    </Badge>
+                  ) : s.declined ? (
+                    <Badge variant="outline" className="shrink-0">
+                      断った
                     </Badge>
                   ) : (
                     <Badge variant="accent" className="shrink-0">
@@ -201,22 +212,46 @@ export function OpenSwapList({
                   </Button>
                 ) : (
                   <>
-                    <Button
-                      className="w-full"
-                      // #165/#178: 過去日はサーバー側が弾くので落とす (押せると
-                      // 必ずエラーになる dead button だった)。**終了しただけの
-                      // 同日コマは落とさない** — 実際に代わった人が応募して
-                      // 記録に残すのは正当な操作なので、注意表示に留める。
-                      disabled={isPending || s.isPastDate}
-                      onClick={() =>
-                        run(
-                          () => applyToSwap({ swapRequestId: s.id }),
-                          "応募しました。",
-                        )
-                      }
-                    >
-                      応募する
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        className="flex-1"
+                        // #165/#178: 過去日はサーバー側が弾くので落とす (押せると
+                        // 必ずエラーになる dead button だった)。**終了しただけの
+                        // 同日コマは落とさない** — 実際に代わった人が応募して
+                        // 記録に残すのは正当な操作なので、注意表示に留める。
+                        disabled={isPending || s.isPastDate}
+                        onClick={() =>
+                          run(
+                            () => applyToSwap({ swapRequestId: s.id }),
+                            "応募しました。",
+                          )
+                        }
+                      >
+                        応募する
+                      </Button>
+                      {/* 2026/12/02 室長の要望: 全員向けの募集を見たことが
+                        教室長に伝わるように「断る」を置く。断ったあとも応募はできる */}
+                      {s.kind === "open" && !s.declined && (
+                        <Button
+                          variant="outline"
+                          className="flex-1"
+                          disabled={isPending}
+                          onClick={() =>
+                            run(
+                              () => declineOpenSwap({ swapRequestId: s.id }),
+                              "断りました。教室長に伝わります。",
+                            )
+                          }
+                        >
+                          断る
+                        </Button>
+                      )}
+                    </div>
+                    {s.declined && (
+                      <p className="text-center text-xs text-muted-foreground">
+                        断りました。やっぱり入れるときは応募できます
+                      </p>
+                    )}
                     {s.isPastDate ? (
                       <p className="text-center text-xs text-muted-foreground">
                         過去のコマのため応募できません
