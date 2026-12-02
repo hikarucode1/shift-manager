@@ -435,6 +435,13 @@
       "when": 1796006793559,
       "tag": "0061_birthday",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796220904425,
+      "tag": "0062_open_swap_declines",
+      "breakpoints": true
     }
   ]
 }
