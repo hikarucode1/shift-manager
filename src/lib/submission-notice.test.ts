@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   absenceRequestedNotice,
+  absenceWithdrawnNotice,
   regularSubmittedNotice,
 } from "./submission-notice";
 
@@ -73,5 +74,18 @@ describe("absenceRequestedNotice 複数 (室長レビュー要望1)", () => {
     expect(n.body).toBe(
       "対象: 11/20（金） 3限、11/21（土） 3限、11/23（月） 3限 ほか 1 件 ／ 理由: 私用",
     );
+  });
+});
+
+describe("absenceWithdrawnNotice", () => {
+  it("誰の・どのコマの申請が取り消されたかを出し、申請承認へ飛ぶ", () => {
+    expect(
+      absenceWithdrawnNotice("山田", { date: "2026-11-20", slotLabel: "3限" }),
+    ).toEqual({
+      type: "absence_requested",
+      title: "山田さんが欠勤申請を取り消しました",
+      body: "対象: 11/20（金） 3限 ／ このコマは予定どおり出勤です",
+      href: "/admin/requests",
+    });
   });
 });
