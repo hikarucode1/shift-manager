@@ -521,6 +521,8 @@ export async function fetchActiveTutors() {
       id: profiles.id,
       displayName: profiles.displayName,
       email: profiles.email,
+      /** 取り込みで担当外の教科に注意を出すため */
+      teachableSubjects: profiles.teachableSubjects,
     })
     .from(profiles)
     .where(and(arrayContains(profiles.roles, ["tutor"]), eq(profiles.isActive, true)))
