@@ -6,7 +6,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { requireRole } from "@/lib/auth";
 import { notify, notifyAdmins } from "@/lib/notifications";
 import { slotLabelSafe } from "@/lib/slot-meta";
-import { absenceRequestedNotice } from "@/lib/submission-notice";
+import {
+  absenceRequestedNotice,
+  absenceWithdrawnNotice,
+} from "@/lib/submission-notice";
 import { db } from "@/db/client";
 import {
   absenceRequests,
@@ -238,7 +241,11 @@ export async function cancelAbsenceRequest(
         eq(absenceRequests.status, "pending"),
       ),
     )
-    .returning({ id: absenceRequests.id });
+    .returning({
+      id: absenceRequests.id,
+      date: absenceRequests.date,
+      slotNumber: absenceRequests.slotNumber,
+    });
 
   if (updated.length === 0) {
     return {
@@ -246,6 +253,16 @@ export async function cancelAbsenceRequest(
       error: "取り消せませんでした（既に処理済みの可能性があります）。",
     };
   }
+
+  // 教室長は申請の通知を見て代講を探し始めていることがあるので、取り消しも
+  // ベルに知らせる。失敗しても取り消しは成功のまま
+  await notifyAdmins(
+    absenceWithdrawnNotice(profile.displayName, {
+      date: updated[0].date,
+      slotLabel: await slotLabelSafe(updated[0].slotNumber),
+    }),
+    { exceptProfileId: profile.id },
+  );
 
   revalidatePath("/tutor/absences");
   revalidatePath("/admin/requests");

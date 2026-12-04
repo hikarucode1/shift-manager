@@ -41,6 +41,23 @@ export function absenceRequestedNotice(
   };
 }
 
+/**
+ * 講師が「確認中」の欠勤申請を自分で取り消したときの、教室長向けの通知。
+ * 申請が届いた通知を見て代講を探し始めていることがあるので、取り消しも知らせる。
+ * 種別は申請と同じ absence_requested (ベルのアイコンも同じ)。
+ */
+export function absenceWithdrawnNotice(
+  tutorName: string,
+  target: { date: string; slotLabel: string },
+): Omit<NotificationInput, "audience"> {
+  return {
+    type: "absence_requested",
+    title: `${tutorName}さんが欠勤申請を取り消しました`,
+    body: `対象: ${noticeDate(target.date)} ${target.slotLabel} ／ このコマは予定どおり出勤です`,
+    href: "/admin/requests",
+  };
+}
+
 /** 通知の本文に並べる対象。多いときは 3 件まで出して「ほか N 件」 */
 export function listLabel(items: string[]): string {
   if (items.length <= 3) return items.join("、");
