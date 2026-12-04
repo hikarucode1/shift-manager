@@ -36,8 +36,15 @@ import {
 } from "./actions";
 import { UNDECIDED_HINT, UNDECIDED_LABEL } from "@/lib/undecided-slot";
 import { noticeDate } from "@/lib/week";
+import { findSubjectMismatches } from "@/lib/seat-subject-check";
 
-type Tutor = { id: string; displayName: string; email: string };
+type Tutor = {
+  id: string;
+  displayName: string;
+  email: string;
+  /** 担当できる科目 (取り込み画面で作った未連携の講師は空) */
+  teachableSubjects?: string[];
+};
 type Mappings = Record<string, string>; // teacherName -> tutorId or ""
 
 type Stage = "idle" | "parsed" | "done";
@@ -548,6 +555,18 @@ function PreviewStage({
   }, [duplicates]);
   const hasDuplicates = duplicates.length > 0;
 
+  // 講師の担当科目に無い教科のコマ。座席表は教室で決まった予定なので止めずに
+  // 注意だけ出す (2026/12/05 本人)
+  const subjectMismatches = useMemo(
+    () =>
+      findSubjectMismatches(
+        parsed,
+        mappings,
+        new Map(tutors.map((t) => [t.id, t.teachableSubjects ?? []])),
+      ),
+    [parsed, mappings, tutors],
+  );
+
   // 未登録の講師 (同名が複数いて選べないだけの名前は除く)。教室長が名前を
   // 確かめてから、ボタンで「ログイン未連携」の講師として作る
   const unregisteredNames = parsed.uniqueTeacherNames.filter(
@@ -795,6 +814,36 @@ function PreviewStage({
                   <span className="text-muted-foreground">
                     {" "}
                     （該当アカウント{tutorCountByName.get(n)}件）
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {subjectMismatches.length > 0 && (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-destructive">
+              <AlertCircle className="size-4" />
+              担当外の教科のコマがあります（{subjectMismatches.length} 件）
+            </CardTitle>
+            <CardDescription>
+              講師が登録している担当科目に無い教科です。座席表か、講師の担当科目（講師一覧）を確かめてください。このままでも公開はできます。
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-1 text-sm">
+              {subjectMismatches.map((m) => (
+                <li
+                  key={`${m.teacherName}|${m.date}|${m.slotLabel}|${m.studentName}`}
+                  className="rounded-md bg-destructive/10 px-3 py-2"
+                >
+                  <span className="font-medium">{m.teacherName}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    {noticeDate(m.date)} {m.slotLabel} ／ {m.studentName}（{m.subject}）
                   </span>
                 </li>
               ))}
