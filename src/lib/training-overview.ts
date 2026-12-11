@@ -3,7 +3,6 @@ import {
   and,
   arrayContains,
   asc,
-  count,
   eq,
   inArray,
   isNotNull,
@@ -66,6 +65,11 @@ export type HeatmapData = {
   maxCount: number;
   submittedTutorCount: number;
   totalTutorCount: number;
+  /**
+   * まだ「提出する」を押していない有効な講師 (名前順)。教室長が声をかける相手。
+   * draft は、コマを選んだ・備考などを書いたが一時保存のままの人
+   */
+  unsubmittedTutors: { id: string; name: string; draft: boolean }[];
 };
 
 function addDaysIso(iso: string, n: number): string {
@@ -126,7 +130,7 @@ export async function getHeatmapData(
   }
   const p = prow[0];
 
-  const [slotMeta, prefRows, totalRow, confirmedRows] = await Promise.all([
+  const [slotMeta, prefRows, tutorRows, confirmedRows] = await Promise.all([
     getSlotMeta(),
     db
       .select({
@@ -158,12 +162,27 @@ export async function getHeatmapData(
         ),
       )
       .orderBy(asc(profiles.displayName)),
+    // 有効な講師全員と、この期間の提出状態。提出は「提出する」を押したか
+    // (submittedAt) で決める。希望 0 コマでも提出できるので、希望の有無では数えない
     db
-      .select({ c: count() })
+      .select({
+        id: profiles.id,
+        name: profiles.displayName,
+        noteTutorId: trainingPeriodNotes.tutorId,
+        submittedAt: trainingPeriodNotes.submittedAt,
+      })
       .from(profiles)
+      .leftJoin(
+        trainingPeriodNotes,
+        and(
+          eq(trainingPeriodNotes.periodId, periodId),
+          eq(trainingPeriodNotes.tutorId, profiles.id),
+        ),
+      )
       .where(
         and(arrayContains(profiles.roles, ["tutor"]), eq(profiles.isActive, true)),
-      ),
+      )
+      .orderBy(asc(profiles.displayName)),
     // Issue #75 (ε): 期内の確定済み tutor を取得
     db
       .select({
@@ -177,7 +196,6 @@ export async function getHeatmapData(
 
   const counts: Record<string, number> = {};
   const tutorsByCell: Record<string, HeatmapTutor[]> = {};
-  const submitted = new Set<string>();
   let maxCount = 0;
 
   for (const r of prefRows) {
@@ -191,7 +209,6 @@ export async function getHeatmapData(
     });
     const c = (counts[key] = (counts[key] ?? 0) + 1);
     if (c > maxCount) maxCount = c;
-    submitted.add(r.tutorId);
   }
 
   const confirmedByCell: Record<string, string[]> = {};
@@ -223,6 +240,20 @@ export async function getHeatmapData(
       orphanTutors[o.id] = o;
     }
   }
+
+  // 一時保存: 提出前でも希望を選んでいる (prefRows は提出済みだけなので別に引く)
+  const draftPrefRows = await db
+    .selectDistinct({ tutorId: trainingPreferences.tutorId })
+    .from(trainingPreferences)
+    .where(eq(trainingPreferences.periodId, periodId));
+  const hasDraftPrefs = new Set(draftPrefRows.map((r) => r.tutorId));
+  const unsubmittedTutors = tutorRows
+    .filter((t) => t.submittedAt === null)
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      draft: t.noteTutorId !== null || hasDraftPrefs.has(t.id),
+    }));
 
   const slots: HeatmapSlot[] = slotNumbers(slotMeta).map((n) => {
     const m = slotMeta.get(n);
@@ -257,8 +288,9 @@ export async function getHeatmapData(
     confirmedByCell,
     orphanTutors,
     maxCount,
-    submittedTutorCount: submitted.size,
-    totalTutorCount: totalRow[0]?.c ?? 0,
+    submittedTutorCount: tutorRows.length - unsubmittedTutors.length,
+    totalTutorCount: tutorRows.length,
+    unsubmittedTutors,
   };
 }
 

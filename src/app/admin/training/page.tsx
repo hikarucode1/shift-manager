@@ -66,6 +66,26 @@ export default async function AdminTrainingPage({
               {data.period.startDate} 〜 {data.period.endDate} ／ 提出{" "}
               {data.submittedTutorCount} / {data.totalTutorCount} 名
             </p>
+            {/* 未提出の講師に声をかけられるよう、名前を出す */}
+            {data.unsubmittedTutors.length > 0 && (
+              <div className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
+                <span className="font-medium">
+                  未提出 {data.unsubmittedTutors.length} 名：
+                </span>
+                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  {data.unsubmittedTutors.map((t) => (
+                    <li key={t.id}>
+                      {t.name}
+                      {t.draft && (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          （一時保存）
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="mt-2">
               <NotifyPublicationButton periodId={period} />
             </div>
