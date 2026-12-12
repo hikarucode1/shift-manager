@@ -37,6 +37,7 @@ import {
 import { UNDECIDED_HINT, UNDECIDED_LABEL } from "@/lib/undecided-slot";
 import { noticeDate } from "@/lib/week";
 import { findSubjectMismatches } from "@/lib/seat-subject-check";
+import { findSplitPairs } from "@/lib/seat-pair-check";
 
 type Tutor = {
   id: string;
@@ -567,6 +568,10 @@ function PreviewStage({
     [parsed, mappings, tutors],
   );
 
+  // 同じ生徒・同じ教科の続きのコマで講師が変わっているもの。座席表を組むときの
+  // ミスに気づけるよう、止めずに注意だけ出す (2026/12/12 本人)
+  const splitPairs = useMemo(() => findSplitPairs(parsed), [parsed]);
+
   // 未登録の講師 (同名が複数いて選べないだけの名前は除く)。教室長が名前を
   // 確かめてから、ボタンで「ログイン未連携」の講師として作る
   const unregisteredNames = parsed.uniqueTeacherNames.filter(
@@ -844,6 +849,39 @@ function PreviewStage({
                   <span className="text-muted-foreground">
                     {" "}
                     {noticeDate(m.date)} {m.slotLabel} ／ {m.studentName}（{m.subject}）
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      {splitPairs.length > 0 && (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-destructive">
+              <AlertCircle className="size-4" />
+              続きのコマで講師が変わっている生徒がいます（{splitPairs.length} 件）
+            </CardTitle>
+            <CardDescription>
+              同じ生徒・同じ教科の 2 コマを、別々の講師が持つ組み方になっています。座席表を確かめてください。このままでも公開はできます。
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-1 text-sm">
+              {splitPairs.map((p) => (
+                <li
+                  key={`${p.date}|${p.firstSlotLabel}|${p.studentName}|${p.subject}`}
+                  className="rounded-md bg-destructive/10 px-3 py-2"
+                >
+                  <span className="font-medium">
+                    {p.studentName}（{p.subject}）
+                  </span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    {noticeDate(p.date)} {p.firstSlotLabel} {p.firstTeacherName} → {p.secondSlotLabel}{" "}
+                    {p.secondTeacherName}
                   </span>
                 </li>
               ))}
