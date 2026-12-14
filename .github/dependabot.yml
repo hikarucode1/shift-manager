@@ -1,0 +1,28 @@
+# ライブラリが古くなったら、Dependabot が更新の PR を自動で作る。
+# CI (typecheck / lint / build) が緑なら、中身を見てマージするだけでよい。
+version: 2
+updates:
+  # npm のライブラリ (Next.js・React・drizzle など)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday # 月曜の週次計画で一緒に見る
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # 小さい更新 (minor / patch) は 1 本の PR にまとめて、通知を増やしすぎない。
+    # 大きい更新 (major) は壊れやすいので 1 つずつ別の PR にする
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # GitHub Actions の部品 (actions/checkout など)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Tokyo
+    groups:
+      actions:
+        patterns: ["*"]
