@@ -43,6 +43,11 @@ function cellText(value: ExcelJS.CellValue, isDateColumn: boolean): string {
       ? `${m}月${d}日`
       : `${value.getUTCFullYear()}/${m}/${d}`;
   }
+  // 日付の欄が「日付」の書式を失って、Excel の通し番号 (例: 46033) のまま
+  // 入っていることがある。1899/12/30 からの日数として日付に戻す
+  if (isDateColumn && typeof value === "number" && value > 0 && value < 100000) {
+    return cellText(new Date(Date.UTC(1899, 11, 30) + Math.round(value) * 86400000), true);
+  }
   if (typeof value === "object") {
     if ("richText" in value) return value.richText.map((t) => t.text).join("");
     if ("text" in value && typeof value.text === "string") return value.text;
