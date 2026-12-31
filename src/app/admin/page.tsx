@@ -14,9 +14,6 @@ import { isBirthdayToday } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/birthday-greeting";
 import { seasonGreetingKind } from "@/lib/season-greeting";
 import { SeasonGreeting } from "@/components/season-greeting";
-import { isOmikujiPeriod, omikujiYear } from "@/lib/omikuji";
-import { listOmikujiDraws } from "@/lib/omikuji-db";
-import { OmikujiAdminCard } from "@/components/omikuji-admin-card";
 import {
   getProgressSheetUrl,
   getTutorManualUrl,
@@ -71,7 +68,6 @@ export default async function AdminHome() {
   const week = weekOf();
   const periods = await getHeatmapPeriods();
   const today = jstToday();
-  const omikujiOpen = isOmikujiPeriod(today);
   const seasonKind = seasonGreetingKind(today);
   const currentPeriod = periods[0] ?? null;
 
@@ -86,7 +82,6 @@ export default async function AdminHome() {
     progressSheetUrl,
     tutorManualUrl,
     birthday,
-    omikujiDraws,
   ] = await Promise.all([
     getAdminWeekSchedule(week),
     getPendingAbsenceRequests(),
@@ -101,8 +96,6 @@ export default async function AdminHome() {
     // 室長レビュー要望13: 講師マニュアル (スプレッドシート) の URL
     getTutorManualUrl(),
     isMyBirthdayToday(profile.id),
-    // 新年のおみくじ (1/1〜1/7 だけ読む)
-    omikujiOpen ? listOmikujiDraws(omikujiYear(today)) : null,
   ]);
 
   const pendingTotal = pendingAbsences.length + pendingSwaps.length;
@@ -119,7 +112,6 @@ export default async function AdminHome() {
       {seasonKind && (
         <SeasonGreeting kind={seasonKind} name={profile.displayName} />
       )}
-      {omikujiDraws && <OmikujiAdminCard draws={omikujiDraws} />}
 
       <div>
         <h1 className="text-2xl font-semibold">ダッシュボード</h1>

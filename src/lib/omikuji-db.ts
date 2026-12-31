@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { omikujiDraws, profiles } from "@/db/schema";
+import { omikujiDraws } from "@/db/schema";
 import { pickOmikuji } from "@/lib/omikuji";
 
 /** その年にもう引いていれば結果、まだなら null */
@@ -34,16 +34,4 @@ export async function drawOmikuji(
   const row = await getOmikujiDraw(tutorId, year);
   if (!row) throw new Error("omikuji draw not found after insert");
   return row;
-}
-
-/** 教室長: その年におみくじを引いた講師と結果 (引いた順) */
-export async function listOmikujiDraws(
-  year: number,
-): Promise<{ name: string; fortune: string }[]> {
-  return db
-    .select({ name: profiles.displayName, fortune: omikujiDraws.fortune })
-    .from(omikujiDraws)
-    .innerJoin(profiles, eq(profiles.id, omikujiDraws.tutorId))
-    .where(eq(omikujiDraws.year, year))
-    .orderBy(asc(omikujiDraws.createdAt));
 }

@@ -190,3 +190,18 @@ body {
     transform: scale(1) rotate(0);
   }
 }
+
+/* おみくじの箱を振る → 棒が出る (2026/12/31) */
+@keyframes omikuji-shake {
+  0%, 100% { transform: rotate(0); }
+  10% { transform: rotate(-14deg) translateY(-4px); }
+  25% { transform: rotate(12deg) translateY(2px); }
+  40% { transform: rotate(-12deg) translateY(-4px); }
+  55% { transform: rotate(10deg) translateY(2px); }
+  70% { transform: rotate(-8deg) translateY(-2px); }
+  85% { transform: rotate(5deg); }
+}
+@keyframes omikuji-stick {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
