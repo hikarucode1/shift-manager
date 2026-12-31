@@ -39,6 +39,11 @@ import { UNDECIDED_HINT, UNDECIDED_LABEL } from "@/lib/undecided-slot";
 import { TUTOR_SCHEDULES_PATH } from "@/lib/monthly-schedule";
 import { isBirthdayToday } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/birthday-greeting";
+import { seasonGreetingKind } from "@/lib/season-greeting";
+import { SeasonGreeting } from "@/components/season-greeting";
+import { isOmikujiPeriod, omikujiYear } from "@/lib/omikuji";
+import { getOmikujiDraw } from "@/lib/omikuji-db";
+import { OmikujiCard } from "@/components/omikuji-card";
 
 /** 次の出勤の日付ラベル (今日/明日/曜日) */
 function dayLabel(s: {
@@ -115,6 +120,9 @@ export default async function TutorHome({
 }) {
   const { profile } = await requireRole("tutor");
   const weekOffset = parseWeekOffset((await searchParams).week);
+  const today = jstToday();
+  const omikujiOpen = isOmikujiPeriod(today);
+  const seasonKind = seasonGreetingKind(today);
   const [
     data,
     progressSheetUrl,
@@ -122,6 +130,7 @@ export default async function TutorHome({
     unconfirmedAnnouncements,
     otherWeek,
     tutorManualUrl,
+    omikuji,
   ] = await Promise.all([
     getTutorHomeData(profile.id),
     // #339: 教室長が登録した進行表 (スプレッドシート)
@@ -144,6 +153,8 @@ export default async function TutorHome({
     weekOffset > 0 ? getTutorWeekView(profile.id, weekOffset) : null,
     // 室長レビュー要望13: 教室長が登録した講師マニュアル (スプレッドシート)
     getTutorManualUrl(),
+    // 新年のおみくじ (1/1〜1/7 だけ読む)
+    omikujiOpen ? getOmikujiDraw(profile.id, omikujiYear(today)) : null,
   ]);
   const shownWeek = otherWeek ?? {
     offset: 0,
@@ -162,12 +173,16 @@ export default async function TutorHome({
     teaching !== undefined &&
     isBirthdayToday(
       { month: teaching.birthdayMonth, day: teaching.birthdayDay },
-      jstToday(),
+      today,
     );
 
   return (
     <div className="space-y-5">
       {birthday && <BirthdayGreeting name={profile.displayName} />}
+      {seasonKind && (
+        <SeasonGreeting kind={seasonKind} name={profile.displayName} />
+      )}
+      {omikujiOpen && <OmikujiCard drawn={omikuji?.fortune ?? null} />}
 
       {/* ネイビー hero: 挨拶 + 2 統計 */}
       <section className="rounded-xl bg-primary p-4 text-primary-foreground">

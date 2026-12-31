@@ -178,3 +178,15 @@ body {
     animation-duration: 0s;
   }
 }
+
+/* 新年のおみくじ: 結果が開くときの小さな動き (2026/12/31) */
+@keyframes omikuji-open {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-6deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
