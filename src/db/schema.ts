@@ -1510,3 +1510,27 @@ export const monthlySchedules = pgTable("monthly_schedules", {
     .notNull()
     .defaultNow(),
 });
+
+/**
+ * 新年のおみくじ (2026/12/31 本人の要望)。講師 1 人につき 1 年 1 回だけ引ける。
+ * 結果を残すので、別の端末から開いても引き直せない
+ */
+export const omikujiDraws = pgTable(
+  "omikuji_draws",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tutorId: uuid("tutor_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    /** 引いた年 (JST) */
+    year: smallint("year").notNull(),
+    /** 大吉・中吉・小吉・吉・末吉 */
+    fortune: text("fortune").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    uniq: unique("omikuji_draws_unique").on(t.tutorId, t.year),
+  }),
+);

@@ -12,6 +12,8 @@ import { getHeatmapData, getHeatmapPeriods } from "@/lib/training-overview";
 import { jstToday, weekOf } from "@/lib/week";
 import { isBirthdayToday } from "@/lib/birthday";
 import { BirthdayGreeting } from "@/components/birthday-greeting";
+import { seasonGreetingKind } from "@/lib/season-greeting";
+import { SeasonGreeting } from "@/components/season-greeting";
 import {
   getProgressSheetUrl,
   getTutorManualUrl,
@@ -65,6 +67,8 @@ export default async function AdminHome() {
 
   const week = weekOf();
   const periods = await getHeatmapPeriods();
+  const today = jstToday();
+  const seasonKind = seasonGreetingKind(today);
   const currentPeriod = periods[0] ?? null;
 
   const [
@@ -105,6 +109,9 @@ export default async function AdminHome() {
   return (
     <div className="space-y-6">
       {birthday && <BirthdayGreeting name={profile.displayName} />}
+      {seasonKind && (
+        <SeasonGreeting kind={seasonKind} name={profile.displayName} />
+      )}
 
       <div>
         <h1 className="text-2xl font-semibold">ダッシュボード</h1>
